@@ -1,4 +1,7 @@
-import java.io.*;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
@@ -9,7 +12,12 @@ import java.util.concurrent.ConcurrentHashMap;
 
 
 public class Main {
-    private static final Map<String, String> store = new ConcurrentHashMap<>();
+    private record Entry(String value, long expiresAt){
+        boolean isExpired(){
+            return expiresAt != -1 && System.currentTimeMillis() >= expiresAt;
+        }
+    }
+    private static final Map<String, Entry> store = new ConcurrentHashMap<>();
   public static void main(String[] args){
     // You can use print statements as follows for debugging, they'll be visible when running tests.
     System.out.println("Logs from your program will appear here!");
@@ -53,25 +61,19 @@ public class Main {
                         }
                         write(out, bulkString(args.get(1)));
                     }
-                    case "SET" -> {
-                        if(args.size() < 3){
-                            write(out, "-ERR wrong number of arguments for 'set' command");
-                            break;
-                        }
-                            store.put(args.get(1), args.get(2));
-                            write(out, "+OK\r\n");
-
-                    }
+                    case "SET" -> write(out, handleSet(args));
                     case "GET" -> {
                         if(args.size() < 2){
                             write(out, "-ERR wrong number of arguments for 'get' command");
                             break;
                         }
-                        String value = store.get(args.get(1));
-                        if(value == null){
+                        String key = args.get(1);
+                        Entry entry = store.get(key);
+                        if(entry == null){
                             write(out, "-1\r\n"); //not found value for given key or key doesnt exist
+                        }else{
+                            write(out, bulkString(entry.value()));
                         }
-                        write(out, bulkString(value));
                     }
 
                     default -> write(out, "-ERR unknown command\n" + args.get(0) + "\r\n");
@@ -80,6 +82,34 @@ public class Main {
         }catch (IOException e){
             System.out.println("IOException" +e.getMessage());
         }
+  }
+  public static String handleSet(List<String> args){
+      if(args.size() < 3){
+          return "-ERR wrong number of arguments for 'set' command\r\n";
+      }
+      String key = args.get(1);
+      String value = args.get(2);
+      long expiryTime = -1L;
+      if(args.size() >= 5){
+          String option = args.get(3).toUpperCase();
+          try{
+              long amount = Long.parseLong(args.get(4));
+              if(amount <= 0){
+                  return "-ERR invalid expire time in 'set' command\r\n";
+              }
+              switch (option){
+                  case "PX" -> expiryTime = System.currentTimeMillis() + amount;
+                  case "EX" -> expiryTime = System.currentTimeMillis() + amount * 1000;
+                  default -> {
+                      return "-ERR syntax error\r\n";
+                  }
+              }
+          }catch (NumberFormatException e){
+              return "-ERR value is not an integer or out of range\r\n";
+          }
+      }
+      store.put(key, new Entry(value, expiryTime));
+      return "+OK\r\n";
   }
   public static String bulkString(String s){
       int len = s.getBytes(StandardCharsets.UTF_8).length;
