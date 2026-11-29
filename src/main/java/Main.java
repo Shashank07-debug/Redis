@@ -190,7 +190,7 @@ public class Main {
       String key = args.get(1);
       List<String> list = lists.get(key);
       if(list == null){
-          return "*0\r\n";
+          return ":0\r\n";
       }
       int size;
       synchronized (list){
