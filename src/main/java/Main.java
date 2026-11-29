@@ -56,7 +56,7 @@ public class Main {
                     case "PING" -> write(out, "+PONG\r\n");
                     case "ECHO" -> {
                         if (args.size() < 2) {
-                            write(out, "-ERR wrong number of arguments for 'echo' command");
+                            write(out, "-ERR wrong number of arguments for 'echo' command\r\n");
                             break;
                         }
                         write(out, bulkString(args.get(1)));
@@ -64,16 +64,16 @@ public class Main {
                     case "SET" -> write(out, handleSet(args));
                     case "GET" -> {
                         if(args.size() < 2){
-                            write(out, "-ERR wrong number of arguments for 'get' command");
+                            write(out, "-ERR wrong number of arguments for 'get' command\r\n");
                             break;
                         }
                         String key = args.get(1);
                         Entry entry = store.get(key);
                         if(entry == null){
-                            write(out, "-1\r\n"); //not found value for given key or key doesnt exist
+                            write(out, "$-1\r\n"); //not found value for given key or key doesnt exist
                         } else if(entry.isExpired()){
                           store.remove(key, entry);
-                          write(out, "-1\r\n");
+                          write(out, "$-1\r\n");
                         } else{
                             write(out, bulkString(entry.value()));
                         }
