@@ -134,14 +134,17 @@ public class Main {
             return "-ERR wrong number of arguments for 'rpush' command\r\n";
         }
         String key = args.get(1);
+        int size;
         List<String> list = lists.computeIfAbsent(key, k -> new ArrayList<>());
         synchronized (list){
             for(int i = 2; i < args.size(); i++){
                 list.add(args.get(i));
             }
+            size = list.size();
             serveWaiter(key, list);
+
         }
-        return ":" + list.size() + "\r\n";
+        return ":" + size + "\r\n";
   }
 
   public static String handleLrange(List<String> args){
@@ -185,12 +188,15 @@ public class Main {
       }
       String key = args.get(1);
       List<String> list = lists.computeIfAbsent(key, k -> new ArrayList<>());
+      int size;
       synchronized (list){
           for(int i = 2; i < args.size(); i++){
               list.add(0, args.get(i));
           }
+          size = list.size();
+          serveWaiter(key, list);
       }
-      return ":" + list.size() + "\r\n";
+      return ":" + size + "\r\n";
   }
 
   public static String handleLlen(List<String> args){
