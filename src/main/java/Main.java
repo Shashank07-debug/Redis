@@ -1,8 +1,9 @@
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
+import java.io.*;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 public class Main {
   public static void main(String[] args){
@@ -24,15 +25,37 @@ public class Main {
 
   public static void handleClient(Socket clientSocket){
         try(clientSocket){
-            InputStream in = clientSocket.getInputStream();// to read bytes from client
-            OutputStream out = clientSocket.getOutputStream();// to return bytes to client
-            byte[] buffer = new byte[1024];//socket can only read bytes
-            while(in.read(buffer) != -1){//if client disconnects then its -1 or else it is no of bytes
-                out.write("+PONG\r\n".getBytes()); // simple output string \r\n represents end of sentence
-                out.flush();
+            BufferedReader in = new BufferedReader(
+                    new InputStreamReader(clientSocket.getInputStream(), StandardCharsets.UTF_8)
+            );
+            OutputStream out = clientSocket.getOutputStream();
+            String line;
+            while((line = in.readLine()) != null){
+                if(!line.startsWith("*"))continue;
+
+                int count = Integer.parseInt(line.substring(1));
+                List<String> args = new ArrayList<>();
+                for(int i = 0; i < count; i++){
+                    in.readLine();
+                    args.add(in.readLine());
+                }
+                String command = args.get(0).toUpperCase();
+                switch (command){
+                    case "PING" -> write(out, "+PONG\r\n");
+                    case "ECHO" -> {
+                        String msg = args.get(1);
+                        int len = msg.getBytes(StandardCharsets.UTF_8).length;
+                        write(out, "$" + len + "\r\n" + msg + "\r\n");
+                    }
+                    default -> write(out, "-ERR unknown command\n" + args.get(0) + "\r\n");
+                }
             }
         }catch (IOException e){
             System.out.println("IOException" +e.getMessage());
         }
+  }
+  public static void write(OutputStream out, String response) throws IOException{
+      out.write(response.getBytes(StandardCharsets.UTF_8));
+      out.flush();
   }
 }
