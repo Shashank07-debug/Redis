@@ -71,7 +71,10 @@ public class Main {
                         Entry entry = store.get(key);
                         if(entry == null){
                             write(out, "-1\r\n"); //not found value for given key or key doesnt exist
-                        }else{
+                        } else if(entry.isExpired()){
+                          store.remove(key, entry);
+                          write(out, "-1\r\n");
+                        } else{
                             write(out, bulkString(entry.value()));
                         }
                     }
