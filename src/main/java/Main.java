@@ -184,11 +184,19 @@ public class Main {
   }
 
   public static String handleLlen(List<String> args){
-      if(args.size() < 2){
+      if(args.size() != 2){
           return "-ERR wrong number of arguments for 'llen' command\r\n";
       }
       String key = args.get(1);
-      return ":" + lists.size() +"\r\n";
+      List<String> list = lists.get(key);
+      if(list == null){
+          return "*0\r\n";
+      }
+      int size;
+      synchronized (list){
+          size = list.size();
+      }
+      return ":" + size +"\r\n";
   }
 
   public static String bulkString(String s){
