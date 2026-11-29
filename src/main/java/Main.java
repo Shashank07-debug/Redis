@@ -80,6 +80,7 @@ public class Main {
                         }
                     }
                     case "RPUSH" -> write(out, handleRpush(args));
+                    case "LRANGE" -> write(out, handleLrange(args));
 
                     default -> write(out, "-ERR unknown command\n" + args.get(0) + "\r\n");
                 }
@@ -130,6 +131,42 @@ public class Main {
         }
         return ":" + list.size() + "\r\n";
   }
+
+  public static String handleLrange(List<String> args){
+      if(args.size() < 4){
+          return "-ERR wrong number of arguments for 'lrange' command\r\n";
+      }
+      String key = args.get(1);
+      int start;
+      int stop;
+      try{
+          start = Integer.parseInt(args.get(2));
+          stop = Integer.parseInt(args.get(3));
+      }catch (NumberFormatException e){
+          return "-ERR value is not an integer or out of range\r\n";
+      }
+      List<String> list = lists.get(key);
+      if(list == null){
+          return "*0\r\n";
+      }
+      List<String> slice;
+      synchronized (list){
+          int size = list.size();
+          if(start < 0) start = Math.max(start + size, 0);
+          if(stop < 0) stop = stop + size;
+          if(stop >= size) stop = size - 1;
+          if(start > stop || start >= size){
+              return "*0\r\n";
+          }
+          slice = new ArrayList<>(list.subList(start, stop + 1));
+      }
+      StringBuilder sb = new StringBuilder("*").append(slice.size()).append("\r\n");
+      for(String element : slice){
+          sb.append(bulkString(element));
+      }
+      return sb.toString();
+  }
+
   public static String bulkString(String s){
       int len = s.getBytes(StandardCharsets.UTF_8).length;
       return "$" + len + "\r\n" + s + "\r\n";
