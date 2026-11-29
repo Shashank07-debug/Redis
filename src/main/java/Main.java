@@ -201,21 +201,45 @@ public class Main {
   }
 
   public static String handleLpop(List<String> args){
-      if(args.size() != 2){
+      if(args.size() < 2 || args.size() > 3){
           return "-ERR wrong number of arguments for 'llen' command\r\n";
+      }
+      boolean hasCount = args.size() == 3;
+
+      int count = 1;
+      if (hasCount) {
+          try {
+              count = Integer.parseInt(args.get(2));
+          } catch (NumberFormatException e) {
+              return "-ERR value is not an integer or out of range\r\n";
+          }
+          if (count < 0) {
+              return "-ERR value is out of range, must be positive\r\n";
+          }
       }
       List<String> list = lists.get(args.get(1));
       if(list == null){
           return "$-1\r\n";
       }
-      String first;
+      List<String> popped = new ArrayList<>();
       synchronized (list){
           if (list.isEmpty()){
               return "$-1\r\n";
           }
-          first = list.remove(0);
+          int toRemove = Math.min(count, list.size());
+          for(int i = 0; i < toRemove; i++){
+              popped.add(list.remove(0));
+          }
       }
-      return bulkString(first);
+      if(!hasCount){
+          return bulkString(popped.get(0));
+      }
+      StringBuilder sb = new StringBuilder("*").append(popped.size()).append("\r\n");
+      for(String element : popped){
+          sb.append(element);
+      }
+      return sb.toString();
+
   }
 
   public static String bulkString(String s){
