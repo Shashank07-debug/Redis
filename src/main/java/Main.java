@@ -236,7 +236,7 @@ public class Main {
       }
       StringBuilder sb = new StringBuilder("*").append(popped.size()).append("\r\n");
       for(String element : popped){
-          sb.append(element);
+          sb.append(bulkString(element));
       }
       return sb.toString();
 
