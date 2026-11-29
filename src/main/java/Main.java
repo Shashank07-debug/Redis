@@ -18,6 +18,7 @@ public class Main {
         }
     }
     private static final Map<String, Entry> store = new ConcurrentHashMap<>();
+    private static final Map<String, List<String>> lists = new ConcurrentHashMap<>();
   public static void main(String[] args){
     // You can use print statements as follows for debugging, they'll be visible when running tests.
     System.out.println("Logs from your program will appear here!");
@@ -78,6 +79,7 @@ public class Main {
                             write(out, bulkString(entry.value()));
                         }
                     }
+                    case "RPUSH" -> write(out, handleRpush(args));
 
                     default -> write(out, "-ERR unknown command\n" + args.get(0) + "\r\n");
                 }
@@ -113,6 +115,22 @@ public class Main {
       }
       store.put(key, new Entry(value, expiryTime));
       return "+OK\r\n";
+  }
+
+  public static String handleRpush(List<String> args){
+        if(args.size() < 3){
+            return "-ERR wrong number of arguments for 'rpush' command\r\n";
+        }
+        String key = args.get(1);
+        List<String> list = lists.computeIfAbsent(key, k -> new ArrayList<>());
+        int size;
+        synchronized (list){
+            for(int i = 2; i < args.size(); i++){
+                list.add(args.get(i));
+            }
+            size = args.size();
+        }
+        return ":" + size + "\r\n";
   }
   public static String bulkString(String s){
       int len = s.getBytes(StandardCharsets.UTF_8).length;
