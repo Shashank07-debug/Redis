@@ -139,6 +139,7 @@ public class Main {
             for(int i = 2; i < args.size(); i++){
                 list.add(args.get(i));
             }
+            serveWaiter(key, list);
         }
         return ":" + list.size() + "\r\n";
   }
@@ -252,7 +253,7 @@ public class Main {
 
   public static String handleBlpop(List<String> args){
       if(args.size() != 3){
-          return "-ERR wrong number of arguments for 'llen' command\r\n";
+          return "-ERR wrong number of arguments for 'blpop' command\r\n";
       }
       String key = args.get(1);
       double timeoutSec;
@@ -296,6 +297,16 @@ public class Main {
 
       }
       return blpopReply(key, waiter.value);
+  }
+
+  private static void serveWaiter(String key, List<String> list){
+      Deque<Waiter> queue = waiters.get(key);
+      if(queue == null)return;
+      if(!queue.isEmpty() && !list.isEmpty()){
+          Waiter w = queue.poll();
+          w.value = list.remove(0);
+          w.latch.countDown();
+      }
   }
 
   private static String blpopReply(String key, String value){
