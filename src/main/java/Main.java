@@ -4,8 +4,12 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 
 public class Main {
+    private static final Map<String, String> store = new ConcurrentHashMap<>();
   public static void main(String[] args){
     // You can use print statements as follows for debugging, they'll be visible when running tests.
     System.out.println("Logs from your program will appear here!");
@@ -43,16 +47,43 @@ public class Main {
                 switch (command){
                     case "PING" -> write(out, "+PONG\r\n");
                     case "ECHO" -> {
-                        String msg = args.get(1);
-                        int len = msg.getBytes(StandardCharsets.UTF_8).length;
-                        write(out, "$" + len + "\r\n" + msg + "\r\n");
+                        if (args.size() < 2) {
+                            write(out, "-ERR wrong number of arguments for 'echo' command");
+                            break;
+                        }
+                        write(out, bulkString(args.get(1)));
                     }
+                    case "SET" -> {
+                        if(args.size() < 3){
+                            write(out, "-ERR wrong number of arguments for 'set' command");
+                            break;
+                        }
+                            store.put(args.get(1), args.get(2));
+                            write(out, "+OK\r\n");
+
+                    }
+                    case "GET" -> {
+                        if(args.size() < 2){
+                            write(out, "-ERR wrong number of arguments for 'get' command");
+                            break;
+                        }
+                        String value = store.get(args.get(1));
+                        if(value == null){
+                            write(out, "-1\r\n"); //not found value for given key or key doesnt exist
+                        }
+                        write(out, bulkString(value));
+                    }
+
                     default -> write(out, "-ERR unknown command\n" + args.get(0) + "\r\n");
                 }
             }
         }catch (IOException e){
             System.out.println("IOException" +e.getMessage());
         }
+  }
+  public static String bulkString(String s){
+      int len = s.getBytes(StandardCharsets.UTF_8).length;
+      return "$" + len + "\r\n" + s + "\r\n";
   }
   public static void write(OutputStream out, String response) throws IOException{
       out.write(response.getBytes(StandardCharsets.UTF_8));
