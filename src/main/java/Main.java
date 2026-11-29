@@ -82,6 +82,7 @@ public class Main {
                     case "RPUSH" -> write(out, handleRpush(args));
                     case "LRANGE" -> write(out, handleLrange(args));
                     case "LPUSH" -> write(out, handleLpush(args));
+                    case "LLEN" -> write(out, handleLlen(args));
 
                     default -> write(out, "-ERR unknown command\n" + args.get(0) + "\r\n");
                 }
@@ -180,6 +181,14 @@ public class Main {
           }
       }
       return ":" + list.size() + "\r\n";
+  }
+
+  public static String handleLlen(List<String> args){
+      if(args.size() < 2){
+          return "-ERR wrong number of arguments for 'llen' command\r\n";
+      }
+      String key = args.get(1);
+      return ":" + lists.size() +"\r\n";
   }
 
   public static String bulkString(String s){
