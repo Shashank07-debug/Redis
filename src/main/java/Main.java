@@ -5,10 +5,10 @@ import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 
 public class Main {
@@ -17,8 +17,15 @@ public class Main {
             return expiresAt != -1 && System.currentTimeMillis() >= expiresAt;
         }
     }
+
+    private static class Waiter{
+        final CountDownLatch latch = new CountDownLatch(1);
+        volatile String value;
+    }
     private static final Map<String, Entry> store = new ConcurrentHashMap<>();
     private static final Map<String, List<String>> lists = new ConcurrentHashMap<>();
+    private static final Map<String, Deque<Waiter>> waiters = new ConcurrentHashMap<>();
+
   public static void main(String[] args){
     // You can use print statements as follows for debugging, they'll be visible when running tests.
     System.out.println("Logs from your program will appear here!");
@@ -84,6 +91,7 @@ public class Main {
                     case "LPUSH" -> write(out, handleLpush(args));
                     case "LLEN" -> write(out, handleLlen(args));
                     case "LPOP" -> write(out, handleLpop(args));
+                    case "BLPOP" -> write(out, handleBlpop(args));
 
                     default -> write(out, "-ERR unknown command\n" + args.get(0) + "\r\n");
                 }
@@ -242,11 +250,62 @@ public class Main {
 
   }
 
-  public static String bulkString(String s){
+  public static String handleBlpop(List<String> args){
+      if(args.size() != 3){
+          return "-ERR wrong number of arguments for 'llen' command\r\n";
+      }
+      String key = args.get(1);
+      double timeoutSec;
+      try{
+          timeoutSec = Double.parseDouble(args.get(2));
+      }catch (NumberFormatException e){
+          return "-ERR timeout is not a float or out of range\r\n";
+      }
+      if(timeoutSec < 0){
+          return "-ERR timeout is negative\r\n";
+      }
+      List<String> list = lists.computeIfAbsent(key, k -> new ArrayList<>());
+      Deque<Waiter> queue = waiters.computeIfAbsent(key, k -> new ArrayDeque<>());
+      Waiter waiter = new Waiter();
+      synchronized (list){
+          if(!list.isEmpty() && queue.isEmpty()){
+              return blpopReply(key, list.remove(0));
+          }
+          queue.add(waiter);
+      }
+      boolean gotValue;
+      try{
+          if(timeoutSec == 0){
+              waiter.latch.await();
+              gotValue = true;
+          }else{
+              gotValue = waiter.latch.await((long) (timeoutSec * 1000), TimeUnit.MILLISECONDS);
+          }
+
+      }catch (InterruptedException e){
+          Thread.currentThread().interrupt();
+          gotValue = false;
+      }
+
+      if(!gotValue){
+          synchronized (list){
+              if(queue.remove(waiter)){
+                  return "*-1\r\n";
+              }
+          }
+
+      }
+      return blpopReply(key, waiter.value);
+  }
+
+  private static String blpopReply(String key, String value){
+      return "*2\r\n" + bulkString(key) + bulkString(value);
+  }
+  private static String bulkString(String s){
       int len = s.getBytes(StandardCharsets.UTF_8).length;
       return "$" + len + "\r\n" + s + "\r\n";
   }
-  public static void write(OutputStream out, String response) throws IOException{
+  private static void write(OutputStream out, String response) throws IOException{
       out.write(response.getBytes(StandardCharsets.UTF_8));
       out.flush();
   }
