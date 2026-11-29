@@ -81,6 +81,7 @@ public class Main {
                     }
                     case "RPUSH" -> write(out, handleRpush(args));
                     case "LRANGE" -> write(out, handleLrange(args));
+                    case "LPUSH" -> write(out, handleLpush(args));
 
                     default -> write(out, "-ERR unknown command\n" + args.get(0) + "\r\n");
                 }
@@ -165,6 +166,20 @@ public class Main {
           sb.append(bulkString(element));
       }
       return sb.toString();
+  }
+
+  public static String handleLpush(List<String> args){
+      if(args.size() < 3){
+          return "-ERR wrong number of arguments for 'rpush' command\r\n";
+      }
+      String key = args.get(1);
+      List<String> list = lists.computeIfAbsent(key, k -> new ArrayList<>());
+      synchronized (list){
+          for(int i = 2; i < args.size(); i++){
+              list.add(0, args.get(i));
+          }
+      }
+      return ":" + list.size() + "\r\n";
   }
 
   public static String bulkString(String s){
