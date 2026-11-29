@@ -123,14 +123,12 @@ public class Main {
         }
         String key = args.get(1);
         List<String> list = lists.computeIfAbsent(key, k -> new ArrayList<>());
-        int size;
         synchronized (list){
             for(int i = 2; i < args.size(); i++){
                 list.add(args.get(i));
             }
-            size = args.size();
         }
-        return ":" + size + "\r\n";
+        return ":" + list.size() + "\r\n";
   }
   public static String bulkString(String s){
       int len = s.getBytes(StandardCharsets.UTF_8).length;
