@@ -1,5 +1,6 @@
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 
@@ -7,34 +8,31 @@ public class Main {
   public static void main(String[] args){
     // You can use print statements as follows for debugging, they'll be visible when running tests.
     System.out.println("Logs from your program will appear here!");
+    int port = 6379; // Initialize port
+    try(ServerSocket serverSocket = new ServerSocket(port)){//Creating new server socket that tells os to listen on that particular port
+        serverSocket.setReuseAddress(true);//this tester restarts our program often
+        while(true){//infinite loop
+            Socket clientSocket = serverSocket.accept(); // blocks(pauses) until client connects and then return socket to client
+            new Thread(() -> handleClient(clientSocket)).start();// create new threads for each client .start() initiate new thread and main thread loops back to accept() state
+        }
 
-    //  Uncomment the code below to pass the first stage
-       ServerSocket serverSocket = null;
-       Socket clientSocket = null;
-       int port = 6379;
-       try {
-         serverSocket = new ServerSocket(port);
-         // Since the tester restarts your program quite often, setting SO_REUSEADDR
-         // ensures that we don't run into 'Address already in use' errors
-         serverSocket.setReuseAddress(true);
-         // Wait for connection from client.
-         clientSocket = serverSocket.accept();
-           InputStream inputStream = clientSocket.getInputStream();
-           byte[] buffer = new byte[1024];
-           int bytesRead;
-           while((bytesRead = inputStream.read(buffer)) != -1){
-               clientSocket.getOutputStream().write("+PONG\r\n".getBytes());
-           }
-       } catch (IOException e) {
-         System.out.println("IOException: " + e.getMessage());
-       } finally {
-         try {
-           if (clientSocket != null) {
-             clientSocket.close();
-           }
-         } catch (IOException e) {
-           System.out.println("IOException: " + e.getMessage());
-         }
-       }
+    }catch(IOException e){
+        System.out.println("IOException"+ e.getMessage());
+    }
+
+  }
+
+  public static void handleClient(Socket clientSocket){
+        try(clientSocket){
+            InputStream in = clientSocket.getInputStream();// to read bytes from client
+            OutputStream out = clientSocket.getOutputStream();// to return bytes to client
+            byte[] buffer = new byte[1024];//socket can only read bytes
+            while(in.read(buffer) != -1){//if client disconnects then its -1 or else it is no of bytes
+                out.write("+PONG\r\n".getBytes()); // simple output string \r\n represents end of sentence
+                out.flush();
+            }
+        }catch (IOException e){
+            System.out.println("IOException" +e.getMessage());
+        }
   }
 }
