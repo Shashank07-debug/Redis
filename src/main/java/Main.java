@@ -92,6 +92,7 @@ public class Main {
                     case "LLEN" -> write(out, handleLlen(args));
                     case "LPOP" -> write(out, handleLpop(args));
                     case "BLPOP" -> write(out, handleBlpop(args));
+                    case "TYPE" -> write(out, handleType(args));
 
                     default -> write(out, "-ERR unknown command\n" + args.get(0) + "\r\n");
                 }
@@ -303,6 +304,30 @@ public class Main {
 
       }
       return blpopReply(key, waiter.value);
+  }
+
+  private static String handleType(List<String> args){
+      if(args.size() != 2){
+          return "-ERR wrong number of arguments for 'type' command\r\n"
+      }
+      String key = args.get(1);
+      Entry entry = store.get(key);
+      if(entry != null){
+          if(entry.isExpired()){
+              store.remove(key, entry);
+          } else {
+              return "+string\r\n";
+          }
+      }
+      List<String> list = lists.get(key);
+      if(list != null){
+          synchronized (list){
+              if(!list.isEmpty()){
+                  return "+list\r\n";
+              }
+          }
+      }
+      return "+none\r\n";
   }
 
   private static void serveWaiter(String key, List<String> list){
