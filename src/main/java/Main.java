@@ -334,6 +334,9 @@ public class Main {
               }
           }
       }
+      if (streams.containsKey(key)){
+          return "+stream\r\n";
+      }
       return "+none\r\n";
   }
 
