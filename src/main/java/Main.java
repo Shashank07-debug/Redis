@@ -18,6 +18,11 @@ public class Main {
         }
     }
 
+    private record StreamId(long ms, long seq){}
+    private record StreamEntry(StreamId id, List<String> fields){}
+    private static class Stream{
+        final List<StreamEntry> entries = new ArrayList<>();
+    }
     private static class Waiter{
         final CountDownLatch latch = new CountDownLatch(1);
         volatile String value;
@@ -25,6 +30,7 @@ public class Main {
     private static final Map<String, Entry> store = new ConcurrentHashMap<>();
     private static final Map<String, List<String>> lists = new ConcurrentHashMap<>();
     private static final Map<String, Deque<Waiter>> waiters = new ConcurrentHashMap<>();
+    private static final Map<String, Stream> streams = new ConcurrentHashMap<>();
 
   public static void main(String[] args){
     // You can use print statements as follows for debugging, they'll be visible when running tests.
@@ -93,6 +99,7 @@ public class Main {
                     case "LPOP" -> write(out, handleLpop(args));
                     case "BLPOP" -> write(out, handleBlpop(args));
                     case "TYPE" -> write(out, handleType(args));
+                    case "XADD" -> write(out, handleXADD(args));
 
                     default -> write(out, "-ERR unknown command\n" + args.get(0) + "\r\n");
                 }
@@ -328,6 +335,31 @@ public class Main {
           }
       }
       return "+none\r\n";
+  }
+
+  private static String handleXADD(List<String> args){
+      if(args.size() < 5 || (args.size() - 3) % 2 != 0){
+          return "-ERR wrong number of arguments for 'xadd' command\r\n";
+      }
+      String key = args.get(1);
+      String idText = args.get(2);
+      StreamId id;
+      try{
+          String[] parts = idText.split("-");
+          if(parts.length != 2){
+              return "-ERR Invalid stream ID specified as stream command argument\r\n";
+          }
+          id = new StreamId(Long.parseLong(parts[0]), Long.parseLong(parts[1]));
+      }catch (NumberFormatException e){
+          return "-ERR Invalid stream ID specified as stream command argument\r\n";
+      }
+      List<String> fields = new ArrayList<>(args.subList(3, args.size()));
+      StreamEntry entry = new StreamEntry(id, fields);
+      Stream stream = streams.computeIfAbsent(key, k -> new Stream());
+      synchronized (stream){
+          stream.entries.add(entry);
+      }
+      return bulkString(idText);
   }
 
   private static void serveWaiter(String key, List<String> list){
