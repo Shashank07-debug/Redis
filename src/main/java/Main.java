@@ -18,6 +18,11 @@ public class Main {
         }
     }
 
+    private static int compareIds(StreamId a, StreamId b){
+        int byms = Long.compare(a.ms(), b.ms());
+        return byms != 0 ? byms : Long.compare(a.seq(), b.seq());
+    }
+
     private record StreamId(long ms, long seq){}
     private record StreamEntry(StreamId id, List<String> fields){}
     private static class Stream{
@@ -356,10 +361,17 @@ public class Main {
       }catch (NumberFormatException e){
           return "-ERR Invalid stream ID specified as stream command argument\r\n";
       }
+      if(id.ms() == 0 && id.seq() == 0){
+          return "-ERR The ID specified in XADD must be greater than 0-0\r\n";
+      }
       List<String> fields = new ArrayList<>(args.subList(3, args.size()));
       StreamEntry entry = new StreamEntry(id, fields);
       Stream stream = streams.computeIfAbsent(key, k -> new Stream());
       synchronized (stream){
+          StreamEntry last = stream.entries.get(stream.entries.size() - 1);
+          if(compareIds(id, last.id()) <= 0){
+              return "-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n";
+          }
           stream.entries.add(entry);
       }
       return bulkString(idText);
