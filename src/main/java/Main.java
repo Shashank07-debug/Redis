@@ -368,9 +368,11 @@ public class Main {
       StreamEntry entry = new StreamEntry(id, fields);
       Stream stream = streams.computeIfAbsent(key, k -> new Stream());
       synchronized (stream){
-          StreamEntry last = stream.entries.get(stream.entries.size() - 1);
-          if(compareIds(id, last.id()) <= 0){
-              return "-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n";
+          if(!stream.entries.isEmpty()){
+              StreamEntry last = stream.entries.get(stream.entries.size() - 1);
+              if(compareIds(id, last.id()) <= 0){
+                  return "-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n";
+              }
           }
           stream.entries.add(entry);
       }
