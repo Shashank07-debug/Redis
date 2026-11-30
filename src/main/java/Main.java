@@ -308,7 +308,7 @@ public class Main {
 
   private static String handleType(List<String> args){
       if(args.size() != 2){
-          return "-ERR wrong number of arguments for 'type' command\r\n"
+          return "-ERR wrong number of arguments for 'type' command\r\n";
       }
       String key = args.get(1);
       Entry entry = store.get(key);
