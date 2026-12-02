@@ -351,30 +351,51 @@ public class Main {
       }
       String key = args.get(1);
       String idText = args.get(2);
-      StreamId id;
+      long ms;
+      long seq = 0;
+      boolean autoSeq = false;
       try{
           String[] parts = idText.split("-");
           if(parts.length != 2){
               return "-ERR Invalid stream ID specified as stream command argument\r\n";
           }
-          id = new StreamId(Long.parseLong(parts[0]), Long.parseLong(parts[1]));
+          ms = Long.parseLong(parts[0]);
+          if(parts[1].equals("*")){
+              autoSeq = true;
+          }else{
+              seq = Long.parseLong(parts[1]);
+          }
+
       }catch (NumberFormatException e){
           return "-ERR Invalid stream ID specified as stream command argument\r\n";
       }
-      if(id.ms() == 0 && id.seq() == 0){
+      if(!autoSeq && ms == 0 && seq == 0){
           return "-ERR The ID specified in XADD must be greater than 0-0\r\n";
       }
       List<String> fields = new ArrayList<>(args.subList(3, args.size()));
-      StreamEntry entry = new StreamEntry(id, fields);
       Stream stream = streams.computeIfAbsent(key, k -> new Stream());
       synchronized (stream){
-          if(!stream.entries.isEmpty()){
-              StreamEntry last = stream.entries.get(stream.entries.size() - 1);
-              if(compareIds(id, last.id()) <= 0){
+          StreamEntry last = stream.entries.isEmpty() ? null
+                  : stream.entries.get(stream.entries.size() - 1);
+
+          if(autoSeq){
+              if(last == null){
+                  seq = (ms == 0) ? 1 : 0;
+              }else if(ms == last.id().ms){
+                  seq = last.id.seq() + 1;
+              }else if(ms > last.id().ms){
+                  seq = 0;
+              }else {
                   return "-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n";
               }
           }
-          stream.entries.add(entry);
+
+          StreamId id = new StreamId(ms, seq);
+          if(last != null && compareIds(id, last.id()) <= 0){
+              return "-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n";
+          }
+          stream.entries.add(new StreamEntry(id, fields));
+
       }
       return bulkString(idText);
   }
