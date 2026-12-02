@@ -397,7 +397,7 @@ public class Main {
           stream.entries.add(new StreamEntry(id, fields));
 
       }
-      return bulkString(idText);
+      return bulkString(ms + "-" +seq);
   }
 
   private static void serveWaiter(String key, List<String> list){
