@@ -345,31 +345,36 @@ public class Main {
       return "+none\r\n";
   }
 
-  private static String handleXADD(List<String> args){
-      if(args.size() < 5 || (args.size() - 3) % 2 != 0){
+  private static String handleXADD(List<String> args) {
+      if (args.size() < 5 || (args.size() - 3) % 2 != 0) {
           return "-ERR wrong number of arguments for 'xadd' command\r\n";
       }
       String key = args.get(1);
       String idText = args.get(2);
-      long ms;
+      long ms = 0;
       long seq = 0;
       boolean autoSeq = false;
-      try{
-          String[] parts = idText.split("-");
-          if(parts.length != 2){
+      boolean autoAll = false;
+      if (idText.equals("*")) {
+        autoAll = true;
+      } else {
+          try {
+              String[] parts = idText.split("-");
+              if (parts.length != 2) {
+                  return "-ERR Invalid stream ID specified as stream command argument\r\n";
+              }
+              ms = Long.parseLong(parts[0]);
+              if (parts[1].equals("*")) {
+                  autoSeq = true;
+              } else {
+                  seq = Long.parseLong(parts[1]);
+              }
+
+          } catch (NumberFormatException e) {
               return "-ERR Invalid stream ID specified as stream command argument\r\n";
           }
-          ms = Long.parseLong(parts[0]);
-          if(parts[1].equals("*")){
-              autoSeq = true;
-          }else{
-              seq = Long.parseLong(parts[1]);
-          }
-
-      }catch (NumberFormatException e){
-          return "-ERR Invalid stream ID specified as stream command argument\r\n";
       }
-      if(!autoSeq && ms == 0 && seq == 0){
+      if(!autoAll && !autoSeq && ms == 0 && seq == 0){
           return "-ERR The ID specified in XADD must be greater than 0-0\r\n";
       }
       List<String> fields = new ArrayList<>(args.subList(3, args.size()));
@@ -377,8 +382,11 @@ public class Main {
       synchronized (stream){
           StreamEntry last = stream.entries.isEmpty() ? null
                   : stream.entries.get(stream.entries.size() - 1);
-
-          if(autoSeq){
+          if(autoAll){
+              long now = System.currentTimeMillis();
+              ms = (last == null) ? now : Math.max(now, last.id().ms());
+              seq = (last != null && last.id().ms() == ms) ? last.id().seq() + 1 : 0;
+          }if(autoSeq){
               if(last == null){
                   seq = (ms == 0) ? 1 : 0;
               }else if(ms == last.id().ms){
